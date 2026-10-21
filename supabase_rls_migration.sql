@@ -1,20 +1,32 @@
 -- ============================================================
--- Xtract — Supabase RLS Migration
--- Run this in the Supabase SQL Editor (Project > SQL Editor)
+-- Xtract — Supabase RLS lockdown (bootstrap / reset)
+-- Run this in the Supabase SQL Editor (Project > SQL Editor).
+-- Safe before or after the first backend startup: missing tables are
+-- skipped; re-run after the first backend startup creates the tables.
 -- ============================================================
+-- The backend connects via DATABASE_URL as the `postgres` table owner,
+-- which bypasses RLS — all backend operations work unchanged. The frontend
+-- never talks to Supabase directly, so no policies are defined: RLS with no
+-- policies + no anon/authenticated grants = PostgREST returns nothing.
+--
+-- RULE: every new table in `public` must enable RLS in the same migration
+-- that creates it, and be added to the list below.
 
--- Enable Row Level Security on all tables.
--- The backend connects via the service role (DATABASE_URL) which
--- bypasses RLS by default — all existing backend operations continue
--- to work unchanged. RLS prevents direct anon/user-key access.
+DO $$
+DECLARE
+    t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY[
+        'users', 'projects', 'blueprints', 'blueprint_fields', 'jobs',
+        'job_pages', 'extraction_results', 'gemini_quota', 'llm_calls'
+    ] LOOP
+        IF to_regclass('public.' || t) IS NOT NULL THEN
+            EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+            EXECUTE format('REVOKE ALL ON TABLE public.%I FROM anon, authenticated', t);
+        END IF;
+    END LOOP;
+END $$;
 
-ALTER TABLE users        ENABLE ROW LEVEL SECURITY;
-ALTER TABLE jobs         ENABLE ROW LEVEL SECURITY;
-ALTER TABLE invoices     ENABLE ROW LEVEL SECURITY;
-ALTER TABLE line_items   ENABLE ROW LEVEL SECURITY;
-ALTER TABLE gemini_quota ENABLE ROW LEVEL SECURITY;
-
--- No permissive policies are needed because the service role key
--- (used by the FastAPI backend via DATABASE_URL) bypasses RLS entirely.
--- Deny-by-default on all tables blocks any anon/authenticated Supabase
--- client key from reading or writing data directly.
+-- Tables created later (e.g. by SQLAlchemy create_all) get no API-role grants.
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+    REVOKE ALL ON TABLES FROM anon, authenticated;

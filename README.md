@@ -93,7 +93,9 @@ npm test
 ```
 
 ### Database
-Apply `supabase_rls_migration.sql` in the Supabase SQL editor and create a private Storage bucket named `xtract-excel`. Application tables are created automatically on first backend startup.
+Apply `supabase_rls_migration.sql` in the Supabase SQL editor and create a private Storage bucket named `xtract-excel`. Application tables are created automatically on first backend startup. Incremental migrations live in `Backend/migrations/` and are applied manually in the SQL editor.
+
+> **Every new `public` table must enable RLS (no policies) and `REVOKE ALL ... FROM anon, authenticated` in the same migration that creates it**, and be added to `supabase_rls_migration.sql`. The frontend talks only to FastAPI; Supabase's REST API must expose nothing.
 
 ## Deployment
 
