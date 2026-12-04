@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     GEMINI_RPD_CAP: int = 450
 
     # Concurrency caps (sized for 512MB Render instance + 15-connection Supabase PgBouncer pool)
-    MAX_CONCURRENT_EXTRACTIONS: int = 6
+    MAX_CONCURRENT_EXTRACTIONS: int = 12
     MAX_CONCURRENT_DB_WRITES: int = 6
 
     # AI observability — USD per 1M tokens, used to estimate llm_calls.cost_usd.

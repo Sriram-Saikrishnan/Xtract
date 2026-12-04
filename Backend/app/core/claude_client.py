@@ -74,6 +74,23 @@ def _strict_schema(node):
     return walk(node)
 
 
+# Structured outputs reject (or stall on) schemas with many optional fields.
+# Schemas above this many properties go straight to prompt-only JSON, and any
+# schema the API rejects is remembered so later pages skip the failing call.
+_MAX_STRUCTURED_PROPS = 12
+_STRUCTURED_TIMEOUT_S = 30.0
+_too_complex: set = set()
+
+
+def _count_props(node) -> int:
+    if isinstance(node, dict):
+        n = len(node["properties"]) if isinstance(node.get("properties"), dict) else 0
+        return n + sum(_count_props(v) for v in node.values())
+    if isinstance(node, list):
+        return sum(_count_props(i) for i in node)
+    return 0
+
+
 def _thinking_params(thinking_budget: Optional[int]) -> dict:
     """Haiku 5.5: adaptive thinking on (budget -1), disabled at low effort when off.
     None = leave model defaults."""
@@ -100,7 +117,7 @@ def _pdf_block(data: bytes) -> dict:
 
 
 async def _generate(*, system, content, max_tokens, schema=None, thinking_budget=None,
-                    attempt: int = 1, input_mode: Optional[str] = None):
+                    attempt: int = 1, input_mode: Optional[str] = None, timeout: Optional[float] = None):
     """messages.create, timed and logged to llm_calls. Exceptions re-raised unchanged."""
     model = settings.active_model
     extra = _thinking_params(thinking_budget)
@@ -119,7 +136,10 @@ async def _generate(*, system, content, max_tokens, schema=None, thinking_budget
     budget = thinking_budget if extra else default_thinking_budget(model)
     t0 = time.monotonic()
     try:
-        response = await _get_client().messages.create(**kwargs)
+        c = _get_client()
+        if timeout is not None:
+            c = c.with_options(timeout=timeout, max_retries=0)
+        response = await c.messages.create(**kwargs)
     except Exception as e:
         record_llm_call(
             model=model, latency_ms=(time.monotonic() - t0) * 1000, status="error",
@@ -194,7 +214,8 @@ async def extract_with_blueprint(
     schema = _strict_schema(model_cls.model_json_schema())
     strict_suffix = "\nIMPORTANT: Return ONLY the raw JSON object. No markdown. No explanation."
     attempt = 0
-    use_schema = True  # dropped if the API rejects the schema as too complex
+    schema_key = json.dumps(schema, sort_keys=True)
+    use_schema = schema_key not in _too_complex and _count_props(schema) <= _MAX_STRUCTURED_PROPS
 
     while True:
         try:
@@ -217,6 +238,7 @@ async def extract_with_blueprint(
             logger.info(f"[{filename}] Attempt {attempt + 1}/{settings.MAX_RETRIES} | mode={input_mode}")
             response = await _generate(
                 system=prompt_text, content=content, max_tokens=16384, schema=schema if use_schema else None,
+                timeout=_STRUCTURED_TIMEOUT_S if use_schema else None,
                 thinking_budget=thinking_budget, attempt=attempt + 1, input_mode=input_mode,
             )
 
@@ -253,10 +275,16 @@ async def extract_with_blueprint(
             if use_schema and "too complex" in str(e).lower():
                 logger.warning(f"[{filename}] schema too complex for structured outputs; using prompt-only JSON")
                 use_schema = False
+                _too_complex.add(schema_key)
                 continue
             logger.error(f"[{filename}] Bad request: {e}")
             return None
         except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
+            if use_schema and isinstance(e, anthropic.APITimeoutError):
+                logger.warning(f"[{filename}] structured-output call timed out; using prompt-only JSON")
+                use_schema = False
+                _too_complex.add(schema_key)
+                continue
             attempt += 1
             logger.error(f"[{filename}] Attempt {attempt} error: {e}")
             if attempt >= settings.MAX_RETRIES:
