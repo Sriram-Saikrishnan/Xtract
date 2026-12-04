@@ -10,7 +10,7 @@ from app.database import (
     AsyncSessionLocal, BlueprintFieldORM, BlueprintORM, ExtractionResultORM, ProjectORM, UserORM, db_retry,
 )
 from app.core.auth import get_current_user
-from app.core.gemini_client import (
+from app.core.ai_client import (
     build_extraction_model, build_extraction_prompt, extract_with_blueprint,
     generate_fields as gemini_generate_fields, get_mime_type,
 )
@@ -274,7 +274,7 @@ async def test_blueprint(
     use_thinking = blueprint.thinking if thinking is None else thinking
     data = await extract_with_blueprint(
         file_bytes, file.filename, mime_type, model_cls, prompt_text,
-        thinking_budget=resolve_thinking_budget(settings.GEMINI_MODEL, bool(use_thinking)),
+        thinking_budget=resolve_thinking_budget(settings.active_model, bool(use_thinking)),
     )
     if data is None:
         raise HTTPException(502, "Extraction failed — see server logs for details")

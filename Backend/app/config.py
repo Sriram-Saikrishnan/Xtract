@@ -3,8 +3,15 @@ from typing import Dict, List, Optional
 
 
 class Settings(BaseSettings):
-    # Gemini
-    GEMINI_API_KEY: str
+    # AI provider: "claude" (default) or "gemini"
+    AI_PROVIDER: str = "claude"
+
+    # Claude (Anthropic)
+    ANTHROPIC_API_KEY: Optional[str] = None
+    CLAUDE_MODEL: str = "claude-haiku-5-5"
+
+    # Gemini (kept as an alternative provider)
+    GEMINI_API_KEY: Optional[str] = None
     GEMINI_MODEL: str = "gemini-2.5-flash"
 
     # Database
@@ -46,6 +53,11 @@ class Settings(BaseSettings):
         "gemini-2.5-flash-lite": {"input": 0.10, "output": 0.40, "cached": 0.01},
     }
 
+    # Claude pricing — USD per 1M tokens (Haiku 5.5: prompts up to 100K tokens)
+    CLAUDE_PRICING: Dict[str, Dict[str, float]] = {
+        "claude-haiku-5-5": {"input": 0.10, "output": 0.50, "cached": 0.01},
+    }
+
     # File handling
     UPLOAD_DIR: str = "/tmp/billscan/uploads"
     OUTPUT_DIR: str = "/tmp/billscan/outputs"
@@ -59,6 +71,10 @@ class Settings(BaseSettings):
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"
+
+    @property
+    def active_model(self) -> str:
+        return self.CLAUDE_MODEL if self.AI_PROVIDER.lower() == "claude" else self.GEMINI_MODEL
 
     @property
     def max_file_size_bytes(self) -> int:
@@ -79,4 +95,6 @@ GEMINI_THINKING_LIMITS: Dict[str, Optional[Dict[str, int]]] = {
     "gemini-2.5-flash": {"off": 0, "default": -1},
     "gemini-2.5-flash-lite": {"off": 0, "default": 0},
     "gemini-2.0-flash": None,
+    # Claude Haiku 5.5: adaptive thinking (-1) on; "off" (0) = thinking disabled
+    "claude-haiku-5-5": {"off": 0, "default": -1},
 }

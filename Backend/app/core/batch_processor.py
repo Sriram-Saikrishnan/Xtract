@@ -18,7 +18,7 @@ from typing import List, Optional
 from sqlalchemy import select, update
 
 from app.config import settings
-from app.core.gemini_client import (
+from app.core.ai_client import (
     build_extraction_model,
     build_extraction_prompt,
     extract_with_blueprint,

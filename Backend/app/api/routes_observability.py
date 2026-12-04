@@ -117,7 +117,7 @@ async def overview(days: int = Query(30, ge=1, le=365), current_user: UserORM = 
     calls = totals["calls"]
     return {
         "range_days": days,
-        "current_model": settings.GEMINI_MODEL,
+        "current_model": settings.active_model,
         "totals": {
             **totals,
             "cost_usd": round(totals["cost_usd"], 6),

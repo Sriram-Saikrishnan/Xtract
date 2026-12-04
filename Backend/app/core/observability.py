@@ -41,7 +41,7 @@ def get_llm_context() -> dict:
 
 
 def _pricing_for(model: str) -> Optional[dict]:
-    pricing = settings.GEMINI_PRICING
+    pricing = {**settings.GEMINI_PRICING, **settings.CLAUDE_PRICING}
     if model in pricing:
         return pricing[model]
     # Versioned names like "gemini-2.5-flash-preview-05-20" → longest matching prefix.
@@ -65,6 +65,18 @@ def compute_cost(model: str, input_tokens: int, output_tokens: int, thinking_tok
 
 
 def usage_from_response(response) -> dict:
+    # Anthropic response: usage.input_tokens excludes cached tokens — normalise
+    # so input_tokens includes them (cached is a subset, as for Gemini).
+    a_usage = getattr(response, "usage", None)
+    if a_usage is not None and hasattr(a_usage, "cache_read_input_tokens"):
+        cache_read = int(getattr(a_usage, "cache_read_input_tokens", 0) or 0)
+        cache_write = int(getattr(a_usage, "cache_creation_input_tokens", 0) or 0)
+        inp = int(getattr(a_usage, "input_tokens", 0) or 0) + cache_read + cache_write
+        out = int(getattr(a_usage, "output_tokens", 0) or 0)
+        return {
+            "input_tokens": inp, "output_tokens": out, "thinking_tokens": 0,
+            "cached_tokens": cache_read, "total_tokens": inp + out,
+        }
     meta = getattr(response, "usage_metadata", None)
 
     def _get(name: str) -> int:
@@ -88,7 +100,7 @@ def classify_error(err: BaseException) -> str:
         return "timeout"
     if "429" in s or "resource_exhausted" in low or "quota" in low:
         return "rate_limit"
-    if "503" in s or "service_unavailable" in low:
+    if "503" in s or "529" in s or "service_unavailable" in low or "overloaded" in low:
         return "unavailable"
     if "404" in s or "not_found" in low or "not found" in low or "is not supported" in low:
         return "model_not_found"

@@ -10,9 +10,9 @@ router = APIRouter()
 @router.get("/quota", tags=["Quota"])
 async def get_quota(current_user: UserORM = Depends(get_current_user)):
     """Live view of Gemini API quota usage tracked in Supabase."""
-    usage = await quota_manager.get_usage(settings.GEMINI_MODEL)
+    usage = await quota_manager.get_usage(settings.active_model)
     return {
-        "model": settings.GEMINI_MODEL,
+        "model": settings.active_model,
         "limits": {
             "requests_per_minute": settings.GEMINI_RPM_CAP,
             "requests_per_day": settings.GEMINI_RPD_CAP if settings.GEMINI_DAILY_CAP_ENABLED else None,

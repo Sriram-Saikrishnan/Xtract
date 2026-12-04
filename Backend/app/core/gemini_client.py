@@ -20,7 +20,7 @@ from app.core.thinking import default_thinking_budget, thinking_limits
 
 logger = logging.getLogger(__name__)
 
-client = genai.Client(api_key=settings.GEMINI_API_KEY)
+client = genai.Client(api_key=settings.GEMINI_API_KEY) if settings.GEMINI_API_KEY else None
 
 _TYPE_MAP = {
     "string": str,

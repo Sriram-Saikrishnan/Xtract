@@ -5,6 +5,7 @@
 import os
 
 os.environ["GEMINI_API_KEY"] = "test-gemini-key"
+os.environ["ANTHROPIC_API_KEY"] = "test-anthropic-key"
 os.environ["DATABASE_URL"] = "postgresql://test:test@localhost:5432/test"
 os.environ["JWT_SECRET_KEY"] = "test-jwt-secret"
 os.environ["SUPABASE_URL"] = "https://test.supabase.co"

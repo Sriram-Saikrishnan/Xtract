@@ -123,7 +123,7 @@ async def upload_files(
             blueprint_id=blueprint.id,
             # Snapshot — later blueprint edits never change how this job runs or is labelled.
             thinking=bool(blueprint.thinking),
-            thinking_budget=resolve_thinking_budget(settings.GEMINI_MODEL, bool(blueprint.thinking)),
+            thinking_budget=resolve_thinking_budget(settings.active_model, bool(blueprint.thinking)),
         )
         session.add(job)
         await session.commit()
