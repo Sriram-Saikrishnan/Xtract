@@ -178,6 +178,7 @@ async def _increment_job_counter(job_id: str, column: str, by: int = 1) -> None:
 async def _save_result(
     job_id: str, blueprint_id: Optional[str], task: PageTask,
     data: Optional[dict], status: str, error: Optional[str] = None,
+    page_index: Optional[int] = None,
 ) -> None:
     """Always writes a row — success or failure — so extraction_results is a
     complete record of every page (matches job_pages 1:1) rather than only
@@ -192,6 +193,7 @@ async def _save_result(
             job_id=uuid.UUID(job_id),
             blueprint_id=uuid.UUID(blueprint_id) if blueprint_id else None,
             source_filename=task.filename,
+            page_index=page_index,
             status=status,
             confidence_score=confidence,
             data=row_data,
@@ -219,12 +221,13 @@ async def _extract_one_page(
             )
             if data is None:
                 logger.warning(f"{task.label}: extraction returned None")
-                await _save_result(job_id, blueprint_id, task, None, status="failed", error="extraction returned None")
+                await _save_result(job_id, blueprint_id, task, None, status="failed", error="extraction returned None",
+                                   page_index=page_row_index)
                 await _set_page_status(job_id, page_row_index, "failed", error_message="extraction returned None")
                 await _increment_job_counter(job_id, "failed_pages")
                 return PageResult(task, data=None, error="extraction returned None", page_row_index=page_row_index)
 
-            await _save_result(job_id, blueprint_id, task, data, status="done")
+            await _save_result(job_id, blueprint_id, task, data, status="done", page_index=page_row_index)
             logger.info(f"{task.label}: extracted, confidence={data.get('confidence_score')}")
             await _set_page_status(job_id, page_row_index, "done")
             await _increment_job_counter(job_id, "completed_pages")
@@ -237,7 +240,8 @@ async def _extract_one_page(
                     logger.error(f"Job {job_id}: {err_str}")
             else:
                 logger.error(f"{task.label}: extraction failed — {e}")
-            await _save_result(job_id, blueprint_id, task, None, status="failed", error=err_str)
+            await _save_result(job_id, blueprint_id, task, None, status="failed", error=err_str,
+                               page_index=page_row_index)
             await _set_page_status(job_id, page_row_index, "failed", error_message=err_str)
             await _increment_job_counter(job_id, "failed_pages")
             return PageResult(task, data=None, error=err_str, page_row_index=page_row_index)
@@ -328,10 +332,10 @@ async def run_batch_processor(job_id: str, file_paths: List[Path], filenames: Li
     total_pages = len(page_tasks) + len(failed_files)
     if failed_files:
         job_store.increment(job_id, "failed_files", by=len(failed_files))
-        for filename, error in failed_files:
+        for j, (filename, error) in enumerate(failed_files):
             await _save_result(
                 job_id, blueprint_id, PageTask(filename, filename, "", b"", 1),
-                None, status="failed", error=error,
+                None, status="failed", error=error, page_index=len(page_tasks) + j,
             )
 
     await _init_job_pages(job_id, page_tasks, failed_files)

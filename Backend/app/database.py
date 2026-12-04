@@ -204,6 +204,7 @@ class ExtractionResultORM(Base):
     job_id = Column(UUID(as_uuid=True), ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False, index=True)
     blueprint_id = Column(UUID(as_uuid=True), ForeignKey("blueprints.id", ondelete="SET NULL"), nullable=True, index=True)
     source_filename = Column(String(512))
+    page_index = Column(Integer, nullable=True)  # global page order in the job (matches job_pages.page_index)
     status = Column(String(50), default="done")
     confidence_score = Column(Float, default=0.0)
     data = Column(JSONB, nullable=True)
@@ -304,6 +305,9 @@ async def _migrate_thinking(conn) -> None:
             await conn.execute(text("ALTER TABLE jobs ADD COLUMN thinking_budget INTEGER"))
         # Jobs before this change sent no thinking_config → the model's dynamic default.
         await conn.execute(text("UPDATE jobs SET thinking = TRUE, thinking_budget = -1"))
+
+    if "page_index" not in await conn.run_sync(_columns, "extraction_results"):
+        await conn.execute(text("ALTER TABLE extraction_results ADD COLUMN page_index INTEGER"))
 
     if "thinking_budget" not in await conn.run_sync(_columns, "llm_calls"):
         await conn.execute(text("ALTER TABLE llm_calls ADD COLUMN thinking_budget INTEGER"))

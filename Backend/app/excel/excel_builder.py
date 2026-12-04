@@ -132,7 +132,7 @@ async def build_excel(job_id: str) -> Path:
         result_rows = await session.execute(
             select(ExtractionResultORM)
             .where(ExtractionResultORM.job_id == uuid.UUID(job_id))
-            .order_by(ExtractionResultORM.extracted_at)
+            .order_by(ExtractionResultORM.page_index.asc().nulls_last(), ExtractionResultORM.extracted_at)
         )
         results = list(result_rows.scalars().all())
 
