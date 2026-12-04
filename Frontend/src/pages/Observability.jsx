@@ -335,7 +335,7 @@ function JobDetail({ jobId, reloadKey, onBack, navigate, toast }) {
       )}
 
       <CallsTable jobId={jobId} reloadKey={reloadKey} toast={toast} title="AI calls in this job"
-        sub="Every Gemini call, retries included" />
+        sub="Every AI call, retries included" />
     </>
   );
 }
@@ -384,7 +384,7 @@ export default function Observability({ navigate, toast }) {
         <div>
           <h1 className="page-title">AI Observability</h1>
           <p className="page-sub">
-            Gemini usage, tokens, latency and estimated cost{data ? <> · current model <span className="text-mono">{data.current_model}</span></> : null}
+            AI usage, tokens, latency and estimated cost{data ? <> · current model <span className="text-mono">{data.current_model}</span></> : null}
           </p>
         </div>
         <div className="row" style={{ gap: 8 }}>
@@ -531,7 +531,7 @@ export default function Observability({ navigate, toast }) {
 
       <JobsTable days={days} reloadKey={reloadKey} onOpen={openJob} toast={toast} />
       <CallsTable reloadKey={reloadKey} toast={toast} title="All AI calls"
-        sub="Every Gemini call across extractions, field generation and blueprint tests" />
+        sub="Every AI call across extractions, field generation and blueprint tests" />
     </div>
   );
 }

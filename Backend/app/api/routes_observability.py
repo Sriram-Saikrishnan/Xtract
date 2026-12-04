@@ -45,7 +45,7 @@ def _add(bucket: dict, r) -> None:
 @router.get("/overview")
 @db_retry()
 async def overview(days: int = Query(30, ge=1, le=365), current_user: UserORM = Depends(get_current_user)):
-    """Totals, daily series and breakdowns for the caller's Gemini usage."""
+    """Totals, daily series and breakdowns for the caller's AI usage."""
     today = datetime.utcnow().date()
     start_date = today - timedelta(days=days - 1)
     since = datetime.combine(start_date, datetime.min.time())

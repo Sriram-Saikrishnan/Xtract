@@ -55,6 +55,11 @@ def compute_cost(model: str, input_tokens: int, output_tokens: int, thinking_tok
     rates = _pricing_for(model)
     if not rates:
         return 0.0
+    if "long_threshold" in rates and input_tokens > rates["long_threshold"]:
+        rates = {
+            "input": rates["long_input"], "output": rates["long_output"],
+            "cached": rates.get("long_cached", rates["long_input"]),
+        }
     uncached = max(input_tokens - cached_tokens, 0)
     cost = (
         uncached * rates.get("input", 0.0)

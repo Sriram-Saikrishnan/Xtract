@@ -53,9 +53,14 @@ class Settings(BaseSettings):
         "gemini-2.5-flash-lite": {"input": 0.10, "output": 0.40, "cached": 0.01},
     }
 
-    # Claude pricing — USD per 1M tokens (Haiku 5.5: prompts up to 100K tokens)
+    # Claude pricing — USD per 1M tokens. Haiku 5.5 is priced per request by prompt
+    # length: "long_*" rates apply when the prompt (incl. cache reads/writes) > long_threshold.
     CLAUDE_PRICING: Dict[str, Dict[str, float]] = {
-        "claude-haiku-5-5": {"input": 0.10, "output": 0.50, "cached": 0.01},
+        "claude-haiku-5-5": {
+            "input": 0.10, "output": 0.50, "cached": 0.01,
+            "long_threshold": 100_000,
+            "long_input": 0.50, "long_output": 2.50, "long_cached": 0.05,
+        },
     }
 
     # File handling
