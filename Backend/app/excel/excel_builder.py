@@ -4,10 +4,10 @@ Excel export for extraction results.
 - "Results" sheet: one row per extraction_result. Columns: Source File,
   then each non-table blueprint_field in sort_order (header = display_label),
   then Confidence Score, then Status.
-- One additional sheet per table-type blueprint field (e.g. "Line Items",
-  "Grades"): one row per item across all results, columns = Source File +
+- One additional sheet per source file for the table-type field(s) (e.g.
+  line items): one row per item across all of that file's pages, columns =
   the field's table_columns (so a 63-row marksheet lands as 63 real Excel
-  rows, not one flattened cell).
+  rows, not one flattened cell). Several table fields -> "<file> - <label>".
 """
 import logging
 import re
@@ -81,30 +81,34 @@ def build_workbook(fields: List[BlueprintFieldORM], results: List[ExtractionResu
         row += [r.confidence_score, r.status]
         ws.append(row)
 
+    # Table fields: one sheet per source file (all of a file's pages stacked
+    # together). With several table fields, each gets its own sheet per file.
+    source_files = list(dict.fromkeys(r.source_filename for r in results))
     sheet_names: set = {"results"}
-    for field in table_fields:
-        columns = field.table_columns or []
-        col_keys = [c.get("key") or c.get("field_key") for c in columns if c.get("key") or c.get("field_key")]
-
-        table_ws = wb.create_sheet(_safe_sheet_name(field.display_label, sheet_names))
-        col_headers = ["Source File"] + [_humanize(k) for k in col_keys]
-        _write_header(table_ws, col_headers)
-
-        for r in results:
-            rows_value = (r.data or {}).get(field.field_key)
-            if not isinstance(rows_value, list):
+    for filename in source_files:
+        file_results = [r for r in results if r.source_filename == filename]
+        for field in table_fields:
+            columns = field.table_columns or []
+            col_keys = [c.get("key") or c.get("field_key") for c in columns if c.get("key") or c.get("field_key")]
+            items = [
+                item for r in file_results
+                if isinstance((r.data or {}).get(field.field_key), list)
+                for item in r.data[field.field_key]
+            ]
+            if not items and len(table_fields) > 1:
                 continue
-            for item in rows_value:
+            if not col_keys:
+                # No table_columns recorded — use whatever keys showed up in the data.
+                col_keys = list(dict.fromkeys(k for i in items if isinstance(i, dict) for k in i))
+            stem = Path(filename).stem
+            label = stem if len(table_fields) == 1 else f"{stem} - {field.display_label}"
+            table_ws = wb.create_sheet(_safe_sheet_name(label, sheet_names))
+            _write_header(table_ws, [_humanize(k) for k in col_keys] or ["Value"])
+            for item in items:
                 if isinstance(item, dict):
-                    if not col_keys:
-                        # No table_columns recorded on the field — fall back to
-                        # whatever keys actually showed up in the data.
-                        col_keys = list(item.keys())
-                        table_ws.delete_rows(1, table_ws.max_row)
-                        _write_header(table_ws, ["Source File"] + [_humanize(k) for k in col_keys])
-                    table_ws.append([r.source_filename] + [item.get(k) for k in col_keys])
+                    table_ws.append([item.get(k) for k in col_keys])
                 else:
-                    table_ws.append([r.source_filename, item])
+                    table_ws.append([item])
 
     return wb
 
