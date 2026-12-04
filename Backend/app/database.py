@@ -54,6 +54,10 @@ async_engine = create_async_engine(
         # PgBouncer transaction mode does not support prepared statements.
         "prepared_statement_cache_size": 0,
         "statement_cache_size": 0,
+        # SQLAlchemy's asyncpg dialect prepares statements with sequential names
+        # (__asyncpg_stmt_N__), which collide across PgBouncer-shared backend
+        # connections. Unique names avoid DuplicatePreparedStatementError.
+        "prepared_statement_name_func": lambda: f"__asyncpg_{uuid.uuid4()}__",
     },
 )
 
